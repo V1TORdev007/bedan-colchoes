@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bot WhatsApp Business — Bedan Colchões (Demonstração Interativa)</title>
+  <meta name="theme-color" content="#075E54" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Bot Automático WhatsApp Business — Bedan Colchões" />
+  <meta property="og:description" content="Converse ao vivo com o assistente automático da Bedan Colchões: modelos, preços, entregas grátis, lojas e pagamento via Pix." />
+  <meta property="og:url" content="https://homerdev007.github.io/bedan-colchoes/bot.html" />
+  <meta property="og:image" content="https://homerdev007.github.io/bedan-colchoes/assets/perfil-whatsapp-bedan.png" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <style>
     * { box-sizing: border-box; }
@@ -272,9 +278,31 @@
     </section>
   </div>
 
+  <script src="config-pix.js?v=10"></script>
   <script>
     const SITE_URL = 'https://homerdev007.github.io/bedan-colchoes/';
     const INSTAGRAM_URL = 'https://www.instagram.com/bedancolchoes/';
+
+    // Sincroniza preços e promoções ao vivo com o Painel do Dono / config-pix.js
+    function getLivePromoCfg() {
+      const base = window.BEDAN_PROMO_CONFIG || {};
+      try {
+        const saved = JSON.parse(localStorage.getItem('bedan_promo_override_v1') || 'null');
+        if (saved && saved.produtos) return Object.assign({}, base, saved);
+      } catch (_) {}
+      return base;
+    }
+
+    function getEffectiveProdPrice(pid, tam, fallbackVal) {
+      const cfg = getLivePromoCfg();
+      const entry = cfg.produtos && cfg.produtos[pid] && cfg.produtos[pid][tam];
+      const normal = entry ? Number(entry.normal || fallbackVal) : fallbackVal;
+      const indPromo = entry && entry.promo !== null && entry.promo !== '' && Number(entry.promo) > 0 ? Number(entry.promo) : null;
+      const globalPct = Math.max(0, Math.min(70, Number(cfg.descontoGeralPercent) || 0));
+      if (indPromo !== null && indPromo < normal) return { normal, final: indPromo, promo: true };
+      if (globalPct > 0) return { normal, final: Math.round(normal * (1 - globalPct / 100) * 100) / 100, promo: true };
+      return { normal, final: normal, promo: false };
+    }
 
     const CATALOGO = {
       provenca: {
@@ -328,9 +356,14 @@
     function formatProd(pid) {
       const p = CATALOGO[pid];
       const lines = [`🛏️ *${p.nome}*`, p.resumo, ''];
-      for (const [tam, val] of Object.entries(p.precos)) {
+      for (const [tam, fallbackVal] of Object.entries(p.precos)) {
+        const pr = getEffectiveProdPrice(pid, tam, fallbackVal);
         const parc = pid === 'travesseiro' ? (tam === 'Kit 2 Un.' ? 4 : 3) : 12;
-        lines.push(`• *${tam}:* ${brl(val)} no Pix _(ou ${parc}x de ${brl(val / parc)})_`);
+        if (pr.promo) {
+          lines.push(`• *${tam}:* ~${brl(pr.normal)}~ → *${brl(pr.final)}* no Pix 🔥 _(ou ${parc}x de ${brl(pr.final / parc)})_`);
+        } else {
+          lines.push(`• *${tam}:* ${brl(pr.final)} no Pix _(ou ${parc}x de ${brl(pr.final / parc)})_`);
+        }
       }
       lines.push('', '🚚 *Entrega Grátis* no Vale do Itajaí e Litoral SC!', `👉 Veja fotos e compre pelo site: ${SITE_URL}`);
       return lines.join('\n');

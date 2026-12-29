@@ -495,6 +495,19 @@ document.addEventListener('DOMContentLoaded', () => {
       demoPriceNote.hidden = !pixCfg.modoDemonstracao;
     }
 
+    // Sincroniza também os itens que já estejam no carrinho com os novos preços/promoções
+    let cartChanged = false;
+    cart.forEach((item) => {
+      if (item.id && promoCfg.produtos[item.id] && promoCfg.produtos[item.id][item.variant]) {
+        const fresh = computeEffectivePrice(item.id, item.variant);
+        if (item.price !== fresh.price) {
+          item.price = fresh.price;
+          cartChanged = true;
+        }
+      }
+    });
+    if (cartChanged) saveCart();
+
     productCards.forEach(updateCardPricing);
     renderCart();
   }
@@ -1115,6 +1128,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalTitle = document.getElementById('modalTitle');
   const modalDesc = document.getElementById('modalDesc');
   const modalBullets = document.getElementById('modalBullets');
+  const modalPriceLabel = document.getElementById('modalPriceLabel');
   const modalPriceMain = document.getElementById('modalPriceMain');
   const modalPriceSub = document.getElementById('modalPriceSub');
   const modalCta = document.getElementById('modalCta');
@@ -1135,9 +1149,13 @@ document.addEventListener('DOMContentLoaded', () => {
     modalTitle.textContent = `${selected.name} (${selected.variant})`;
     modalDesc.textContent = info.desc;
     modalBullets.innerHTML = info.bullets.map((b) => `<li>${b}</li>`).join('');
-    modalPriceMain.textContent = selected.isPromo
-      ? `${formatBRL(selected.price)} (-${selected.discountPct}% OFF)`
-      : formatBRL(selected.price);
+    if (modalPriceLabel) {
+      const pixCfg = getPixConfig();
+      modalPriceLabel.innerHTML = selected.isPromo
+        ? `PROMOÇÃO • -${selected.discountPct}% OFF`
+        : `No Pix à vista${pixCfg.modoDemonstracao ? ' <small>(editável)</small>' : ''}`;
+    }
+    modalPriceMain.textContent = formatBRL(selected.price);
     modalPriceSub.textContent = selected.isPromo
       ? `De ${formatBRL(selected.normal)} • ou ${selected.parcText}`
       : `ou ${selected.parcText}${selected.isPillow ? '' : ' • Entrega grátis'}`;
